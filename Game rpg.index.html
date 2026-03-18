@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>RPG Ultimate Offline</title>
+<style>
+body { margin:0; background:black; overflow:hidden; }
+canvas { display:block; margin:auto; image-rendering:pixelated; }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="800" height="500"></canvas>
+
+<script>
+const c = document.getElementById("game");
+const ctx = c.getContext("2d");
+
+const TILE = 32;
+
+// MAP
+const W=50,H=40;
+let map=[];
+for(let y=0;y<H;y++){
+ let r=[];
+ for(let x=0;x<W;x++){
+  r.push((x==0||y==0||x==W-1||y==H-1||Math.random()<0.08)?1:0);
+ }
+ map.push(r);
+}
+
+// HERO TEMPLATE
+function createHero(x,y,color){
+ return {
+  x,y,color,
+  hp:100,
+  hero:"Warrior",
+  inv:[],
+  weapon:{name:"Basic Sword",atk:5,level:1},
+  armor:{name:"Cloth",def:2,level:1}
+ };
+}
+
+// PLAYERS
+let players=[
+ createHero(2,2,"cyan"),
+ createHero(4,4,"orange")
+];
+
+// INPUT
+let keys={};
+onkeydown=e=>keys[e.key]=true;
+onkeyup=e=>keys[e.key]=false;
+
+// ITEMS
+let items=[
+ {x:10,y:10,name:"Ore"},
+ {x:12,y:12,name:"Potion"}
+];
+
+// CAMERA
+let cam={x:0,y:0};
+
+// MOVE
+function move(p,dx,dy){
+ let nx=p.x+dx, ny=p.y+dy;
+ if(map[ny] && map[ny][nx]==0){
+  p.x=nx; p.y=ny;
+ }
+}
+
+// ATTACK
+function attack(p){
+ players.forEach(o=>{
+  if(o!==p){
+   if(Math.abs(o.x-p.x)<=1 && Math.abs(o.y-p.y)<=1){
+    let dmg = p.weapon.atk - o.armor.def;
+    if(dmg<1)dmg=1;
+    o.hp -= dmg;
+   }
+  }
+ });
+}
+
+// UPGRADE
+function upgradeWeapon(p){
+ let idx = p.inv.indexOf("Ore");
+ if(idx!==-1){
+  p.inv.splice(idx,1);
+  p.weapon.level++;
+  p.weapon.atk+=2;
+ }
+}
+
+// PICK ITEM
+function pickup(p){
+ items = items.filter(i=>{
+  if(i.x==p.x && i.y==p.y){
+   p.inv.push(i.name);
+   return false;
+  }
+  return true;
+ });
+}
+
+// HERO SWITCH
+function switchHero(p){
+ if(p.hero=="Warrior"){
+  p.hero="Mage";
+  p.color="purple";
+ } else {
+  p.hero="Warrior";
+  p.color="cyan";
+ }
+}
+
+// UPDATE
+function update(){
+ let p1=players[0];
+ let p2=players[1];
+
+ // P1
+ if(keys["ArrowUp"]) move(p1,0,-1);
+ if(keys["ArrowDown"]) move(p1,0,1);
+ if(keys["ArrowLeft"]) move(p1,-1,0);
+ if(keys["ArrowRight"]) move(p1,1,0);
+ if(keys["/"]){ attack(p1); keys["/"]=false; }
+ if(keys["Shift"]){ upgradeWeapon(p1); keys["Shift"]=false; }
+ if(keys["Enter"]){ switchHero(p1); keys["Enter"]=false; }
+
+ // P2
+ if(keys["w"]) move(p2,0,-1);
+ if(keys["s"]) move(p2,0,1);
+ if(keys["a"]) move(p2,-1,0);
+ if(keys["d"]) move(p2,1,0);
+ if(keys["g"]){ attack(p2); keys["g"]=false; }
+ if(keys["f"]){ upgradeWeapon(p2); keys["f"]=false; }
+ if(keys["q"]){ switchHero(p2); keys["q"]=false; }
+
+ players.forEach(p=>pickup(p));
+
+ cam.x = p1.x*TILE - c.width/2;
+ cam.y = p1.y*TILE - c.height/2;
+}
+
+// DRAW
+function draw(){
+ ctx.clearRect(0,0,c.width,c.height);
+
+ ctx.save();
+ ctx.translate(-cam.x,-cam.y);
+
+ // MAP
+ for(let y=0;y<H;y++){
+  for(let x=0;x<W;x++){
+   ctx.fillStyle = map[y][x]? "#444":"#1e8449";
+   ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+  }
+ }
+
+ // ITEMS
+ ctx.fillStyle="pink";
+ items.forEach(i=>{
+  ctx.fillRect(i.x*TILE+8,i.y*TILE+8,16,16);
+ });
+
+ // PLAYERS
+ players.forEach(p=>{
+  ctx.fillStyle=p.color;
+  ctx.fillRect(p.x*TILE,p.y*TILE,TILE,TILE);
+ });
+
+ ctx.restore();
+
+ // UI
+ ctx.fillStyle="white";
+ ctx.fillText("P1 HP:"+players[0].hp+" Weapon Lv:"+players[0].weapon.level,10,20);
+ ctx.fillText("P2 HP:"+players[1].hp+" Weapon Lv:"+players[1].weapon.level,10,40);
+
+ ctx.fillText("P1 Inv:"+players[0].inv.join(","),10,60);
+ ctx.fillText("P2 Inv:"+players[1].inv.join(","),10,80);
+}
+
+// MUSIC (simple tone loop)
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playMusic(){
+ let o = audioCtx.createOscillator();
+ let g = audioCtx.createGain();
+ o.type="square";
+ o.frequency.value=220;
+ g.gain.value=0.05;
+ o.connect(g);
+ g.connect(audioCtx.destination);
+ o.start();
+}
+playMusic();
+
+// LOOP
+function loop(){
+ update();
+ draw();
+ requestAnimationFrame(loop);
+}
+loop();
+
+</script>
+</body>
+</html>
